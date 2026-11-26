@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventur & Warengruppen</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @media print {
+      body { background: #fff !important; color: #000 !important; }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      table { width: 100%; border-collapse: collapse; font-size: 12px; }
+      th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; }
+      th { background: #f1f5f9 !important; -webkit-print-color-adjust: exact; }
+    }
+    .print-only { display: none; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased">
+
+  <div class="no-print min-h-screen flex flex-col md:flex-row">
+    <!-- Seitenleiste -->
+    <aside class="w-full md:w-72 bg-slate-900 text-white flex flex-col justify-between p-5 shrink-0">
+      <div>
+        <div class="flex items-center justify-between mb-6">
+          <h1 class="text-xl font-bold tracking-tight">📦 Warengruppen</h1>
+          <span id="saveStatus" class="text-xs px-2 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+            ● Gespeichert
+          </span>
+        </div>
+
+        <ul id="groupList" class="space-y-1.5 mb-6"></ul>
+
+        <form id="addGroupForm" class="pt-4 border-t border-slate-800">
+          <label class="block text-xs text-slate-400 mb-1.5">Neue Warengruppe</label>
+          <div class="flex gap-2">
+            <input id="newGroupName" type="text" placeholder="z.B. Getränke" required
+              class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+            <button type="submit" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-2 rounded-lg text-sm font-semibold">+</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="mt-8 pt-4 border-t border-slate-800 space-y-3">
+        <div class="bg-slate-800/80 p-3 rounded-lg text-xs space-y-1">
+          <div class="flex justify-between text-slate-400">
+            <span>Gesamt EK:</span>
+            <span id="totalAllEK" class="font-semibold text-white">0,00 €</span>
+          </div>
+          <div class="flex justify-between text-slate-400">
+            <span>Gesamt VK:</span>
+            <span id="totalAllVK" class="font-semibold text-emerald-400">0,00 €</span>
+          </div>
+        </div>
+        <button onclick="printSummary()"
+          class="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white py-2.5 px-3 rounded-lg text-sm font-medium transition">
+          🖨️ Nur Warengruppen drucken
+        </button>
+      </div>
+    </aside>
+
+    <!-- Hauptbereich -->
+    <main class="flex-1 p-5 md:p-8 max-w-6xl mx-auto w-full">
+      <div id="noGroupSelected" class="text-center py-20 text-slate-400">
+        Bitte links eine Warengruppe auswählen oder neu anlegen.
+      </div>
+
+      <div id="groupView" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+          <div>
+            <h2 id="currentGroupTitle" class="text-2xl font-bold text-slate-900">Getränke</h2>
+            <p class="text-sm text-slate-500">Artikel, Bestand, EK & VK pflegen</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="printCurrentGroup()"
+              class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
+              🖨️ Warengruppe drucken
+            </button>
+            <button onclick="deleteCurrentGroup()"
+              class="bg-red-50 hover:bg-red-100 text-red-600 px-3 py-2 rounded-lg text-sm font-medium transition" title="Gruppe löschen">
+              🗑️
+            </button>
+          </div>
+        </div>
+
+        <form id="addItemForm" class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Artikel</label>
+            <input id="itemName" type="text" placeholder="z.B. Coca Cola 0,33L" required
+              class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Bestand</label>
+            <input id="itemStock" type="number" min="0" step="1" value="10" required
+              class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">EK (€)</label>
+            <input id="itemEK" type="number" min="0" step="0.01" placeholder="0.75"
+              class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500" />
+          </div>
+          <div class="flex gap-2">
+            <div class="flex-1">
+              <label class="block text-xs font-medium text-slate-600 mb-1">VK (€)</label>
+              <input id="itemVK" type="number" min="0" step="0.01" placeholder="1.75"
+                class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-500" />
+            </div>
+            <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold self-end">+</button>
+          </div>
+        </form>
+
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100 border-b border-slate-200 text-xs uppercase text-slate-600">
+                <th class="py-3 px-4">Artikel</th>
+                <th class="py-3 px-4 text-center">Bestand</th>
+                <th class="py-3 px-4 text-right">EK (€)</th>
+                <th class="py-3 px-4 text-right">VK (€)</th>
+                <th class="py-3 px-4 text-right">Gesamt EK</th>
+                <th class="py-3 px-4 text-right">Gesamt VK</th>
+                <th class="py-3 px-4 text-center">Löschen</th>
+              </tr>
+            </thead>
+            <tbody id="itemsTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+            <tfoot class="bg-slate-900 text-white font-semibold text-sm">
+              <tr>
+                <td class="py-3.5 px-4">GESAMTWERT WARENGRUPPE</td>
+                <td id="groupTotalStock" class="py-3.5 px-4 text-center">0</td>
+                <td class="py-3.5 px-4 text-right text-slate-400">–</td>
+                <td class="py-3.5 px-4 text-right text-slate-400">–</td>
+                <td id="groupTotalEK" class="py-3.5 px-4 text-right text-amber-300">0,00 €</td>
+                <td id="groupTotalVK" class="py-3.5 px-4 text-right text-emerald-400">0,00 €</td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div id="printContainer" class="print-only p-6"></div>
+
+  <script>
+    const STORAGE_KEY = "neu_inventur_v1";
+
+    let groups = [];
+    let items = [];
+    let selectedGroupId = null;
+
+    const formatEUR = (n) => Number(n || 0).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+    const escapeAttr = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    const escapeHtml = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          groups = [
+            { id: "g1", name: "Getränke" },
+            { id: "g2", name: "Lebensmittel" },
+            { id: "g3", name: "Haushaltsware" }
+          ];
+          items = [
+            { id: "i1", groupId: "g1", name: "Coca Cola 0,33L", stock: 10, ek: 0.75, vk: 1.75 }
+          ];
+          selectedGroupId = "g1";
+          saveData();
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        groups = Array.isArray(parsed.groups) ? parsed.groups : [];
+        items = Array.isArray(parsed.items) ? parsed.items : [];
+        selectedGroupId = parsed.selectedGroupId || groups[0]?.id || null;
+      } catch {
+        groups = [];
+        items = [];
+        selectedGroupId = null;
+      }
+    }
+
+    function saveData() {
+      const badge = document.getElementById("saveStatus");
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ groups, items, selectedGroupId }));
+        badge.textContent = "● Gespeichert";
+        badge.className = "text-xs px-2 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+      } catch {
+        badge.textContent = "● Fehler beim Speichern";
+        badge.className = "text-xs px-2 py-1 rounded-full bg-red-500/20 text-red-300 border border-red-500/30";
+      }
+    }
+
+    document.getElementById("addGroupForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = document.getElementById("newGroupName");
+      const name = input.value.trim();
+      if (!name) return;
+      const id = "g_" + Date.now();
+      groups.push({ id, name });
+      selectedGroupId = id;
+      input.value = "";
+      saveData();
+      render();
+    });
+
+    document.getElementById("addItemForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!selectedGroupId) return;
+      const name = document.getElementById("itemName").value.trim();
+      const stock = Math.max(0, parseInt(document.getElementById("itemStock").value, 10) || 0);
+      const ekRaw = document.getElementById("itemEK").value.trim().replace(",", ".");
+      const vkRaw = document.getElementById("itemVK").value.trim().replace(",", ".");
+      const ek = ekRaw === "" ? 0 : Math.max(0, parseFloat(ekRaw) || 0);
+      const vk = vkRaw === "" ? 0 : Math.max(0, parseFloat(vkRaw) || 0);
+      if (!name) return;
+
+      items.push({
+        id: "i_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        groupId: selectedGroupId,
+        name,
+        stock,
+        ek,
+        vk
+      });
+
+      e.target.reset();
+      document.getElementById("itemStock").value = 10;
+      saveData();
+      render();
+    });
+
+    window.selectGroup = (id) => {
+      selectedGroupId = id;
+      saveData();
+      render();
+    };
+
+    window.changeStock = (id, delta) => {
+      const item = items.find((i) => i.id === id);
+      if (!item) return;
+      item.stock = Math.max(0, item.stock + delta);
+      saveData();
+      render();
+    };
+
+    window.updateItemField = (id, field, val) => {
+      const item = items.find((i) => i.id === id);
+      if (!item) return;
+      if (field === "name") {
+        const clean = String(val ?? "").trim();
+        if (clean) item.name = clean;
+      } else if (field === "ek" || field === "vk") {
+        const clean = String(val ?? "").trim().replace(",", ".");
+        item[field] = clean === "" ? 0 : Math.max(0, parseFloat(clean) || 0);
+      }
+      saveData();
+      render();
+    };
+
+    window.deleteItem = (id) => {
+      items = items.filter((i) => i.id !== id);
+      saveData();
+      render();
+    };
+
+    window.deleteCurrentGroup = () => {
+      if (!selectedGroupId || !confirm("Warengruppe und alle Artikel darin löschen?")) return;
+      items = items.filter((i) => i.groupId !== selectedGroupId);
+      groups = groups.filter((g) => g.id !== selectedGroupId);
+      selectedGroupId = groups[0]?.id || null;
+      saveData();
+      render();
+    };
+
+    function render() {
+      if (selectedGroupId && !groups.some((g) => g.id === selectedGroupId)) {
+        selectedGroupId = groups[0]?.id || null;
+      }
+
+      document.getElementById("groupList").innerHTML = groups.map((g) => {
+        const active = g.id === selectedGroupId;
+        const count = items.filter((i) => i.groupId === g.id).length;
+        return `
+          <li>
+            <button onclick="selectGroup('${g.id}')"
+              class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition ${
+                active ? "bg-blue-600 text-white" : "text-slate-300 hover:bg-slate-800"
+              }">
+              <span>${escapeHtml(g.name)}</span>
+              <span class="text-xs px-2 py-0.5 rounded-full ${active ? "bg-blue-700" : "bg-slate-800 text-slate-400"}">${count}</span>
+            </button>
+          </li>
+        `;
+      }).join("");
+
+      const allEK = items.reduce((s, i) => s + i.stock * Number(i.ek || 0), 0);
+      const allVK = items.reduce((s, i) => s + i.stock * Number(i.vk || 0), 0);
+      document.getElementById("totalAllEK").textContent = formatEUR(allEK);
+      document.getElementById("totalAllVK").textContent = formatEUR(allVK);
+
+      const group = groups.find((g) => g.id === selectedGroupId);
+      if (!group) {
+        document.getElementById("noGroupSelected").classList.remove("hidden");
+        document.getElementById("groupView").classList.add("hidden");
+        return;
+      }
+
+      document.getElementById("noGroupSelected").classList.add("hidden");
+      document.getElementById("groupView").classList.remove("hidden");
+      document.getElementById("currentGroupTitle").textContent = group.name;
+
+      const list = items.filter((i) => i.groupId === group.id);
+      const tbody = document.getElementById("itemsTableBody");
+
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">Noch keine Artikel in dieser Warengruppe.</td></tr>`;
+      } else {
+        tbody.innerHTML = list.map((item) => {
+          const sumEK = item.stock * Number(item.ek || 0);
+          const sumVK = item.stock * Number(item.vk || 0);
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 px-4">
+                <input type="text" value="${escapeAttr(item.name)}"
+                  onchange="updateItemField('${item.id}', 'name', this.value)"
+                  class="w-full min-w-[150px] font-medium text-slate-900 bg-transparent hover:bg-white focus:bg-white border border-transparent hover:border-slate-300 focus:border-blue-500 rounded px-2 py-1 focus:outline-none" />
+              </td>
+              <td class="py-2.5 px-4">
+                <div class="flex items-center justify-center gap-2">
+                  <button onclick="changeStock('${item.id}', -1)" class="w-7 h-7 rounded bg-slate-200 hover:bg-slate-300 font-bold">-</button>
+                  <span class="w-8 text-center font-semibold">${item.stock}</span>
+                  <button onclick="changeStock('${item.id}', 1)" class="w-7 h-7 rounded bg-slate-200 hover:bg-slate-300 font-bold">+</button>
+                </div>
+              </td>
+              <td class="py-2.5 px-4 text-right">
+                <input type="number" step="0.01" min="0" value="${Number(item.ek || 0).toFixed(2)}"
+                  onchange="updateItemField('${item.id}', 'ek', this.value)"
+                  class="w-24 text-right text-slate-700 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 focus:border-blue-500 rounded px-2 py-1 focus:outline-none" />
+              </td>
+              <td class="py-2.5 px-4 text-right">
+                <input type="number" step="0.01" min="0" value="${Number(item.vk || 0).toFixed(2)}"
+                  onchange="updateItemField('${item.id}', 'vk', this.value)"
+                  class="w-24 text-right text-slate-700 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 focus:border-blue-500 rounded px-2 py-1 focus:outline-none" />
+              </td>
+              <td class="py-2.5 px-4 text-right font-medium text-slate-800">${formatEUR(sumEK)}</td>
+              <td class="py-2.5 px-4 text-right font-medium text-emerald-700">${formatEUR(sumVK)}</td>
+              <td class="py-2.5 px-4 text-center">
+                <button onclick="deleteItem('${item.id}')" class="text-slate-400 hover:text-red-600 transition">✕</button>
+              </td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      document.getElementById("groupTotalStock").textContent = list.reduce((s, i) => s + i.stock, 0);
+      document.getElementById("groupTotalEK").textContent = formatEUR(list.reduce((s, i) => s + i.stock * Number(i.ek || 0), 0));
+      document.getElementById("groupTotalVK").textContent = formatEUR(list.reduce((s, i) => s + i.stock * Number(i.vk || 0), 0));
+    }
+
+    window.printCurrentGroup = () => {
+      const group = groups.find((g) => g.id === selectedGroupId);
+      if (!group) return;
+      const list = items.filter((i) => i.groupId === group.id);
+      const totStock = list.reduce((s, i) => s + i.stock, 0);
+      const totEK = list.reduce((s, i) => s + i.stock * Number(i.ek || 0), 0);
+      const totVK = list.reduce((s, i) => s + i.stock * Number(i.vk || 0), 0);
+
+      document.getElementById("printContainer").innerHTML = `
+        <h1 style="font-size:20px;font-weight:bold;margin-bottom:4px;">Warengruppe: ${escapeHtml(group.name)}</h1>
+        <p style="font-size:12px;color:#64748b;margin-bottom:16px;">Stand: ${new Date().toLocaleString("de-DE")}</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Artikel</th>
+              <th>Bestand</th>
+              <th>EK</th>
+              <th>VK</th>
+              <th>Gesamt EK</th>
+              <th>Gesamt VK</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.map((i) => `
+              <tr>
+                <td>${escapeHtml(i.name)}</td>
+                <td>${i.stock}</td>
+                <td>${formatEUR(i.ek)}</td>
+                <td>${formatEUR(i.vk)}</td>
+                <td>${formatEUR(i.stock * Number(i.ek || 0))}</td>
+                <td>${formatEUR(i.stock * Number(i.vk || 0))}</td>
+              </tr>
+            `).join("")}
+            <tr style="font-weight:bold;background:#f8fafc;">
+              <td>GESAMT (${escapeHtml(group.name)})</td>
+              <td>${totStock}</td>
+              <td>–</td>
+              <td>–</td>
+              <td>${formatEUR(totEK)}</td>
+              <td>${formatEUR(totVK)}</td>
+            </tr>
+          </tbody>
+        </table>
+      `;
+      window.print();
+    };
+
+    window.printSummary = () => {
+      let grandEK = 0;
+      let grandVK = 0;
+      const rows = groups.map((g) => {
+        const list = items.filter((i) => i.groupId === g.id);
+        const ek = list.reduce((s, i) => s + i.stock * Number(i.ek || 0), 0);
+        const vk = list.reduce((s, i) => s + i.stock * Number(i.vk || 0), 0);
+        grandEK += ek;
+        grandVK += vk;
+        return `
+          <tr>
+            <td style="font-weight:600;">${escapeHtml(g.name)}</td>
+            <td>${list.length} Artikel</td>
+            <td>${formatEUR(ek)}</td>
+            <td>${formatEUR(vk)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      document.getElementById("printContainer").innerHTML = `
+        <h1 style="font-size:20px;font-weight:bold;margin-bottom:4px;">Übersicht nach Warengruppen</h1>
+        <p style="font-size:12px;color:#64748b;margin-bottom:16px;">Stand: ${new Date().toLocaleString("de-DE")}</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Warengruppe</th>
+              <th>Artikel</th>
+              <th>Gesamt EK</th>
+              <th>Gesamt VK</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows}
+            <tr style="font-weight:bold;background:#f8fafc;">
+              <td>GESAMTSUMME</td>
+              <td>${items.length} Artikel</td>
+              <td>${formatEUR(grandEK)}</td>
+              <td>${formatEUR(grandVK)}</td>
+            </tr>
+          </tbody>
+        </table>
+      `;
+      window.print();
+    };
+
+    loadData();
+    render();
+  </script>
+</body>
+</html>
